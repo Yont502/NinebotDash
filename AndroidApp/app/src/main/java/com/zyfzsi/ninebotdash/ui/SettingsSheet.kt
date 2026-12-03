@@ -178,7 +178,8 @@ fun SettingsSheet(
                             NinebotDashboardModel.FIVE_INCH to "5 寸",
                             NinebotDashboardModel.FOUR_THREE_INCH to "4.3 寸",
                             NinebotDashboardModel.SEVEN_INCH to "7 寸",
-                            NinebotDashboardModel.ZEEHO_SIX_TWO_INCH to "极核 6.2\""
+                            NinebotDashboardModel.ZEEHO_SIX_TWO_INCH to "极核 6.2\"",
+                            NinebotDashboardModel.ZEEHO_AE3_FIVE_INCH to "极核 AE3"
                         ),
                         selected = state.dashboardModel,
                         onSelect = onDashboardModelChange
@@ -186,8 +187,8 @@ fun SettingsSheet(
                 }
                 RowDivider(startInset = 16.dp)
                 LabeledBlock(
-                    label = if (state.dashboardModel == NinebotDashboardModel.ZEEHO_SIX_TWO_INCH) "极核仪表地址" else "热点模式仪表地址",
-                    hint = if (state.dashboardModel == NinebotDashboardModel.ZEEHO_SIX_TWO_INCH) {
+                    label = if (state.dashboardModel.brand == com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.ZEEHO) "极核仪表地址" else "热点模式仪表地址",
+                    hint = if (state.dashboardModel.brand == com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.ZEEHO) {
                         "默认 ${state.dashboardModel.defaultIp}，连上极核 Wi-Fi 后支持自动查找，一般无需修改"
                     } else {
                         "默认 ${state.dashboardModel.defaultIp}，一般无需修改"
@@ -215,6 +216,7 @@ fun SettingsSheet(
                         NinebotDashboardModel.SEVEN_INCH -> "7 寸仪表最高自动限制为 25 FPS"
                         NinebotDashboardModel.FIVE_INCH -> "推荐 15 FPS，延迟最低"
                         NinebotDashboardModel.ZEEHO_SIX_TWO_INCH -> "极核 6.2 寸支持最高 60 FPS（常用 25 / 30 FPS，可切换 60 FPS 测试）"
+                        NinebotDashboardModel.ZEEHO_AE3_FIVE_INCH -> "极核 AE3 支持最高 60 FPS（推荐 30 FPS；1600×770 原生渲染）"
                     }
                 ) {
                     ChipRow(
@@ -222,7 +224,7 @@ fun SettingsSheet(
                         selected = state.targetFps,
                         onSelect = onTargetFpsChange
                     )
-                    if (state.dashboardModel == NinebotDashboardModel.ZEEHO_SIX_TWO_INCH) {
+                    if (state.dashboardModel.brand == com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.ZEEHO) {
                         if (state.targetFps >= 60) {
                             InlineWarning("60 FPS 为极核实验高帧率，实际帧率取决于仪表拉帧上限与 Wi-Fi 稳定性。")
                         }

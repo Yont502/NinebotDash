@@ -128,7 +128,7 @@ internal class AndroidZeehoPxcConnection(
     private val localIp: String,
     private val configuredTargetIp: String,
     private val network: Network?,
-    private val ports: ZeehoPxcPorts = ZeehoPxcPorts.ANDROID,
+    private val ports: ZeehoPxcPorts = ZeehoPxcPorts.ANDROID_AE3_AUTO,
     private val autoDiscoverOnSubnet: Boolean = true,
     private val onLog: (String) -> Unit
 ) : Closeable {
@@ -186,8 +186,8 @@ internal class AndroidZeehoPxcConnection(
 
         // 2. Bind reverse-connect listeners BEFORE writing 0x70000010.
         try {
-            val listeners = ArrayList<Pair<Int, ServerSocket>>(3)
-            for (port in intArrayOf(ports.control, ports.auxiliary, ports.video)) {
+            val listeners = ArrayList<Pair<Int, ServerSocket>>(5)
+            for (port in ports.listenPorts()) {
                 val server = track(ServerSocket())
                 server.reuseAddress = true
                 try {
@@ -200,7 +200,7 @@ internal class AndroidZeehoPxcConnection(
             for ((port, server) in listeners) {
                 threads.execute { acceptLoop(server, port) }
             }
-            onLog("极核 TCP 已监听 $localIp:${ports.control}/${ports.auxiliary}/${ports.video}，正在向 $resolvedIp:${ports.announcement} 协商")
+            onLog("极核 TCP 已监听 $localIp:${ports.describe()}，正在向 $resolvedIp:${ports.announcement} 协商")
 
             // 3. Announce Android client on TCP 10930.
             announcement.use { sock ->
@@ -421,7 +421,7 @@ internal class AndroidZeehoPxcConnection(
                 }
                 client.tcpNoDelay = true
                 onLog("极核 TCP $port 已回连")
-                if (port == ports.video) {
+                if (ports.isVideo(port)) {
                     if (videoSocket == null && !closed) {
                         videoSocket = client
                         videoArrived.countDown()
@@ -431,7 +431,7 @@ internal class AndroidZeehoPxcConnection(
                 } else {
                     threads.execute {
                         try {
-                            if (port == ports.auxiliary) {
+                            if (ports.isAuxiliary(port)) {
                                 handleAuxiliary(client)
                             } else {
                                 handleControl(client)
@@ -523,6 +523,10 @@ internal class AndroidZeehoPxcConnection(
                 reverseControlReady.countDown()
                 onLog("极核已发送开始投屏通知 (0x20590 control=1)")
                 threads.execute { keepaliveLoop(socket) }
+                // AE3 5 寸在这条通知之后还要收齐另外 5 条（0x204c0/0x20020/0x20030/0x20050/
+                // 0x205a0）才会继续媒体协商；6.2 寸通常 1 秒内就发来媒体启动，
+                // 所以这里只在「等不到媒体启动」时补发，避免打扰已验证的 6.2 流程。
+                threads.execute { sendLegacyStartupIfNeeded(socket) }
             }
         }
     }
@@ -627,6 +631,48 @@ internal class AndroidZeehoPxcConnection(
             out.write(bytes)
             out.flush()
         }
+    }
+
+    /**
+     * AE3 5 寸兼容：实机验证过的「开始投屏通知」是六条，仪表收齐后才走媒体协商。
+     * 等到 1.2 秒仍没收到媒体启动就补发另外五条；6.2 寸正常流程不受影响。
+     */
+    private fun sendLegacyStartupIfNeeded(socket: Socket) {
+        try {
+            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(1_200)
+            while (!closed && mediaStarted.count != 0L && System.nanoTime() < deadline) {
+                Thread.sleep(40)
+            }
+            if (closed || mediaStarted.count == 0L) return
+            sendControl(socket, 0x204c0, JSONObject().put("state", 0).put("msg", "").toString())
+            sendControl(socket, 0x20020, displayJson(mode = 2))
+            sendControl(socket, 0x20030, displayJson(mode = 1))
+            sendControl(socket, 0x20050, null)
+            sendControl(socket, 0x205a0, "{\"isMaskVisible\":false}")
+            onLog("极核未收到媒体启动，已补发完整开始投屏通知（AE3 兼容）")
+        } catch (e: Exception) {
+            if (!closed) onLog("极核补发开始投屏通知失败：${e.message}")
+        }
+    }
+
+    /** 竖屏几何用真实屏幕，横屏模式（mode=2）取宽高对调。 */
+    private fun displayJson(mode: Int): String {
+        val metrics = appContext.resources.displayMetrics
+        val w = metrics.widthPixels
+        val h = metrics.heightPixels
+        val rotation = runCatching {
+            appContext.getSystemService(android.view.WindowManager::class.java)?.defaultDisplay?.rotation ?: 0
+        }.getOrDefault(0)
+        val width = if (mode == 2) minOf(w, h) else w
+        val height = if (mode == 2) maxOf(w, h) else h
+        return JSONObject()
+            .put("displayRotation", if (mode == 2) 0 else rotation)
+            .put("width", width)
+            .put("height", height)
+            .put("enableAccessibility", false)
+            .put("enableAOAHid", false)
+            .put("mode", mode)
+            .toString()
     }
 
     private fun fail(e: Exception) {
@@ -883,7 +929,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                 localIp = resolvedLocal,
                 configuredTargetIp = cfgTarget,
                 network = network,
-                ports = ZeehoPxcPorts.ANDROID,
+                ports = ZeehoPxcPorts.ANDROID_AE3_AUTO,
                 autoDiscoverOnSubnet = !cfgTarget.startsWith("127."),
                 onLog = { emitLog(it) }
             )

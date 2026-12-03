@@ -1223,6 +1223,20 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val useZeehoWifiDirectCast = model.brand == DashboardBrand.ZEEHO &&
             (endpoint.mode != LinkMode.WIFI_DIRECT_P2P || !p2pState.isGroupFormed || p2pState.isVerifiedNinebotGo)
 
+        // 硬保护：Wi-Fi Direct 组已经建立、但对端**不是**所选仪表（例如扫描里误连的打印机
+        // DIRECT-xxx），且用户也没手填 IP —— 直接拒绝投屏并拆组，避免把仪表画面发到别的设备。
+        if (model.brand == DashboardBrand.ZEEHO &&
+            endpoint.mode == LinkMode.WIFI_DIRECT_P2P &&
+            p2pState.isGroupFormed &&
+            !p2pState.isVerifiedNinebotGo &&
+            _uiState.value.manualTargetIp.isBlank()
+        ) {
+            val peer = p2pState.connectedDeviceName?.ifBlank { "未知设备" } ?: "未知设备"
+            appendLog("当前直连的是 $peer，不是极核仪表（ZEEHO-xxxxxx），已拒绝投屏并断开该连接", "P2P")
+            runCatching { linkManager.p2pManager.disconnectGroup() }
+            return
+        }
+
         if (model.brand == DashboardBrand.NINEBOT && !endpoint.ready && !forceUnverifiedP2p) {
             if (endpoint.mode == LinkMode.WIFI_DIRECT_P2P && !_uiState.value.p2pState.isGroupFormed) {
                 val saved = _uiState.value.p2pState.savedDashboard

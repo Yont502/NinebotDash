@@ -9,6 +9,7 @@ import com.zyfzsi.ninebotdash.core.stream.NinebotTransportCodec
 import com.zyfzsi.ninebotdash.core.stream.ZeehoFrameSize
 import com.zyfzsi.ninebotdash.core.stream.ZeehoPxcDiscovery
 import com.zyfzsi.ninebotdash.core.stream.ZeehoPxcProtocol
+import com.zyfzsi.ninebotdash.core.stream.ZeehoPxcPorts
 import com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand
 import com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize
 import com.zyfzsi.ninebotdash.core.telemetry.DashboardTheme
@@ -67,6 +68,20 @@ class ZeehoPxcProtocolTest {
         assertNull(ZeehoFrameSize.negotiateSixTwoInch(ZeehoFrameSize(1023, 480)))
         assertNull(ZeehoFrameSize.negotiateSixTwoInch(ZeehoFrameSize(480, 1024)))
         assertNull(ZeehoFrameSize.negotiateSixTwoInch(ZeehoFrameSize(200, 100)))
+    }
+
+    @Test
+    fun ae3FiveInchNegotiatesNative1600x770AndListensBothPortSets() {
+        assertEquals(ZeehoFrameSize(1600, 770), ZeehoFrameSize.negotiateSixTwoInch(ZeehoFrameSize(1600, 770)))
+        val auto = ZeehoPxcPorts.ANDROID_AE3_AUTO
+        val ports = auto.listenPorts().toSet()
+        assertTrue(ports.containsAll(setOf(10922, 10921, 10920, 10711, 10710)))
+        assertTrue(auto.isVideo(10920) && auto.isVideo(10710))
+        assertTrue(auto.isAuxiliary(10921) && auto.isAuxiliary(10711))
+        val model = NinebotDashboardModel.ZEEHO_AE3_FIVE_INCH
+        assertEquals(1600, model.width)
+        assertEquals(770, model.height)
+        assertEquals(NinebotTransportCodec.H264_ZEEHO_TCP, model.codec)
     }
 
     @Test

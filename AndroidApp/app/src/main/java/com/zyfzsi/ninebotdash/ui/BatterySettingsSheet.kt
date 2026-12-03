@@ -191,7 +191,8 @@ fun BatterySettingsSheet(
                             BMSKind.DALY to "达锂",
                             BMSKind.TIANPOWER to "天邦达",
                             BMSKind.YANYANG to "彦阳",
-                            BMSKind.LANBAO to "蓝宝"
+                            BMSKind.LANBAO to "蓝宝",
+                            BMSKind.LUXING to "陆行"
                         ),
                         selected = bmsCfg.kind,
                         onSelect = { onUpdateBmsConfig(bmsCfg.copy(kind = it)) }

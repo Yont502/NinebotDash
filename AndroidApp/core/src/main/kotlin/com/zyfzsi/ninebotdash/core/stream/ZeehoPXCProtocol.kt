@@ -49,15 +49,48 @@ data class ZeehoFrameSize(val width: Int, val height: Int) {
     }
 }
 
-/** TCP port layout for the Android PXC / MotoPlay reverse-connect protocol. */
+/**
+ * TCP port layout for the Android PXC / MotoPlay reverse-connect protocol.
+ *
+ * 两代极核仪表的回连端口：
+ *  - 6.2 寸（AE2/AE4/AE6 等）：控制 10922 / 辅助 10921 / 视频 10920；
+ *  - AE3 5 寸（CFDL29）：实测**两组都支持**——10921/10920 在监听时优先连这一组，
+ *    该组未监听时改连 10711/10710。
+ * [ANDROID_AE3_AUTO] 同时监听两套辅助/视频端口，仪表连哪一组都能用。
+ */
 data class ZeehoPxcPorts(
     val control: Int = 10922,
     val auxiliary: Int = 10921,
     val video: Int = 10920,
-    val announcement: Int = 10930
+    val announcement: Int = 10930,
+    val auxiliaryAlt: Int? = null,
+    val videoAlt: Int? = null
 ) {
+    /** 需要 bind 的全部本地端口（辅助/视频可能有第二套）。 */
+    fun listenPorts(): IntArray =
+        intArrayOf(control, auxiliary, video) + listOfNotNull(auxiliaryAlt, videoAlt)
+
+    fun isVideo(port: Int): Boolean = port == video || port == videoAlt
+
+    fun isAuxiliary(port: Int): Boolean = port == auxiliary || port == auxiliaryAlt
+
+    fun describe(): String = listenPorts().joinToString("/")
+
     companion object {
         val ANDROID = ZeehoPxcPorts(control = 10922, auxiliary = 10921, video = 10920, announcement = 10930)
+
+        /** 极核 AE3 5 寸：辅助 10711 / 视频 10710。 */
+        val ANDROID_AE3 = ZeehoPxcPorts(control = 10922, auxiliary = 10711, video = 10710, announcement = 10930)
+
+        /** 两代仪表一起兼容：6.2 与 AE3 的辅助/视频端口都监听。 */
+        val ANDROID_AE3_AUTO = ZeehoPxcPorts(
+            control = 10922,
+            auxiliary = 10921,
+            video = 10920,
+            announcement = 10930,
+            auxiliaryAlt = 10711,
+            videoAlt = 10710
+        )
     }
 }
 

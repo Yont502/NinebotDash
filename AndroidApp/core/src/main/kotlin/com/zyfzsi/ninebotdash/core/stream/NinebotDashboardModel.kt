@@ -86,11 +86,28 @@ enum class NinebotDashboardModel(
         maxFps = 60,
         recommendedFps = 25,
         specSummary = "实验测试 · 极核 6.2 寸 (1024×480) · PXC/TCP 直连，支持 60 FPS"
+    ),
+    /**
+     * 极核 AE3 5 寸（CFDL29 系列）：仪表上报 1600×770，回连辅助 10711 / 视频 10710，
+     * 协议自报名形如 `CFDL29-xxxx`。渲染与编码都按 1600×770 原生输出（不再放大 1024×480）。
+     */
+    ZEEHO_AE3_FIVE_INCH(
+        rawValue = "zeehoae3",
+        displayName = "极核 AE3 5 寸（实验）",
+        shortBadge = "极核 AE3",
+        shortActionTitle = "极核 AE3 5 寸仪表",
+        width = 1600,
+        height = 770,
+        codec = NinebotTransportCodec.H264_ZEEHO_TCP,
+        defaultIp = "192.168.49.1",
+        maxFps = 60,
+        recommendedFps = 30,
+        specSummary = "实验测试 · 极核 AE3 5 寸 (1600×770) · PXC/TCP，自动监听 10710/10711"
     );
 
     val brand: com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand
         get() = when (this) {
-            ZEEHO_SIX_TWO_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.ZEEHO
+            ZEEHO_SIX_TWO_INCH, ZEEHO_AE3_FIVE_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.ZEEHO
             FIVE_INCH, FOUR_THREE_INCH, SEVEN_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.NINEBOT
         }
 
@@ -99,13 +116,14 @@ enum class NinebotDashboardModel(
             FIVE_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize.FIVE_INCH
             FOUR_THREE_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize.FOUR_THREE_INCH
             SEVEN_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize.SEVEN_INCH
-            ZEEHO_SIX_TWO_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize.SIX_TWO_INCH
+            // 主题兼容性按 6.2 寸归类：AE3 与 6.2 同为主题适配过的极核屏幕族。
+            ZEEHO_SIX_TWO_INCH, ZEEHO_AE3_FIVE_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize.SIX_TWO_INCH
         }
 
     /** Selectable FPS options exposed in Settings UI. ZEEHO 6.2" adds 60 FPS on top of the standard 12-30 choices. */
     val availableFpsOptions: List<Int>
         get() = when (this) {
-            ZEEHO_SIX_TWO_INCH -> listOf(12, 15, 20, 25, 30, 60)
+            ZEEHO_SIX_TWO_INCH, ZEEHO_AE3_FIVE_INCH -> listOf(12, 15, 20, 25, 30, 60)
             FIVE_INCH, FOUR_THREE_INCH, SEVEN_INCH -> listOf(12, 15, 20, 25, 30)
         }
 
@@ -123,7 +141,7 @@ enum class NinebotDashboardModel(
             fps <= 20 -> 1_700_000
             else -> 2_100_000
         }
-        ZEEHO_SIX_TWO_INCH -> when {
+        ZEEHO_SIX_TWO_INCH, ZEEHO_AE3_FIVE_INCH -> when {
             fps <= 13 -> 1_500_000
             fps <= 17 -> 1_800_000
             fps <= 22 -> 2_200_000

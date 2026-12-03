@@ -68,10 +68,16 @@ enum class BMSKind(
         "蓝宝计量板 (Lanbao)",
         "蓝宝",
         "支持蓝宝（BLUEBABE）FA50 双表蓝牙计量模块（兼容中继 BMS 单体/压差，支持自定义匹配码）"
+    ),
+    LUXING(
+        "luxing",
+        "陆行 EM02 计量模块",
+        "陆行",
+        "陆行 EM02（EM2APP-*）电量计：BLE FFE0 + 四条 Modbus 03 只读请求（铅酸改锂电常用）"
     );
 
     companion object {
-        val concreteKinds: List<BMSKind> = listOf(JIKONG, JBD, ANT, DALY, TIANPOWER, YANYANG, LANBAO)
+        val concreteKinds: List<BMSKind> = listOf(JIKONG, JBD, ANT, DALY, TIANPOWER, YANYANG, LANBAO, LUXING)
 
         fun fromRaw(raw: String?): BMSKind =
             entries.firstOrNull { it.rawValue == raw } ?: AUTO
